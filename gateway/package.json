@@ -1,0 +1,11 @@
+{
+	"name": "easyeda-deepseekharness-gateway",
+	"type": "module",
+	"version": "1.0.0",
+	"private": true,
+	"description": "ai助手（deepseek-harness）扩展的本地网关：内嵌 DeepSeek Harness agent，桥接 EasyEDA 面板与 EDA 操作。",
+	"dependencies": {
+		"pdfjs-dist": "^6.2.108",
+		"ws": "^8.18.0"
+	}
+}

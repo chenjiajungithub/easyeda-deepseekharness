@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-Hans">
+	<head>
+		<title>AI 助手 (DeepSeek Harness)</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<style>
+			* { box-sizing: border-box; margin: 0; padding: 0; }
+			html, body { height: 100%; font-family: system-ui, "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #1f2329; }
+			#app { display: flex; flex-direction: column; height: 100%; }
+			header { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #fff; border-bottom: 1px solid #e5e6eb; font-size: 12px; flex-wrap: wrap; }
+			.stat { display: flex; align-items: center; gap: 4px; }
+			.dot { width: 8px; height: 8px; border-radius: 50%; background: #bbb; flex: none; }
+			.dot.on { background: #34c759; }
+			.dot.off { background: #ff3b30; }
+			.dot.busy { background: #ff9500; }
+			.stat .label { color: #86909c; }
+			.stat .val { color: #1f2329; }
+			#projectBar { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 12px; background: #fafbfc; border-bottom: 1px solid #e5e6eb; font-size: 12px; }
+			#projectName { flex: 1; color: #1f2329; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			#projectToggle { border: 1px solid #dcdfe6; background: #fff; border-radius: 4px; padding: 1px 8px; cursor: pointer; font-size: 12px; color: #4e5969; }
+			#projectToggle:hover { border-color: #3370ff; color: #3370ff; }
+			#projectMenu { position: absolute; top: 28px; left: 12px; right: 12px; background: #fff; border: 1px solid #dcdfe6; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); max-height: 220px; overflow-y: auto; z-index: 20; }
+			#projectMenu.hidden { display: none; }
+			#projectMenu .pitem { padding: 7px 12px; cursor: pointer; border-bottom: 1px solid #f2f3f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			#projectMenu .pitem:hover { background: #f0f5ff; }
+			#projectMenu .pitem .pmeta { color: #86909c; font-size: 11px; }
+			#projectMenu .pmessage { padding: 8px 12px; color: #86909c; }
+			#messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+			.msg { max-width: 90%; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.6; word-break: break-word; }
+			.msg.user { align-self: flex-end; background: #3370ff; color: #fff; white-space: pre-wrap; }
+			.msg.assistant { align-self: flex-start; background: #fff; border: 1px solid #e5e6eb; }
+			.msg.assistant p { margin: 0 0 6px; }
+			.msg.assistant p:last-child { margin-bottom: 0; }
+			.msg.assistant h1, .msg.assistant h2, .msg.assistant h3, .msg.assistant h4 { margin: 8px 0 4px; font-size: 1.05em; }
+			.msg.assistant ul, .msg.assistant ol { margin: 4px 0 6px; padding-left: 20px; }
+			.msg.assistant li { margin: 2px 0; }
+			.msg.assistant code { background: #f2f3f5; border-radius: 3px; padding: 1px 4px; font-family: Consolas, monospace; font-size: 12px; }
+			.msg.assistant pre { background: #1f2329; color: #e8e8e8; border-radius: 6px; padding: 8px 10px; overflow-x: auto; margin: 6px 0; }
+			.msg.assistant pre code { background: none; color: inherit; padding: 0; }
+			.msg.assistant a { color: #3370ff; }
+			.msg.assistant blockquote { margin: 6px 0; padding: 2px 10px; border-left: 3px solid #d0d5dd; color: #5f6b7a; }
+			.msg.assistant table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+			.msg.assistant th, .msg.assistant td { border: 1px solid #dcdfe6; padding: 3px 8px; }
+			.msg.tool { align-self: flex-start; background: #f0f5ff; border: 1px solid #d6e4ff; color: #3370ff; font-size: 12px; }
+			.msg.tool.error { background: #fff1f0; border-color: #ffccc7; color: #cf1322; }
+			.msg.error { align-self: flex-start; background: #fff1f0; border: 1px solid #ffccc7; color: #cf1322; }
+			#fileChips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 0; }
+			.chip { display: inline-flex; align-items: center; gap: 5px; background: #e8f1ff; border: 1px solid #bcd3ff; color: #3370ff; border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+			.chip .x { cursor: pointer; color: #86909c; font-weight: 700; }
+			.chip .x:hover { color: #cf1322; }
+			#composer { display: flex; gap: 8px; padding: 10px 12px; background: #fff; border-top: 1px solid #e5e6eb; align-items: flex-end; }
+			#attach { flex: none; width: 38px; height: 40px; border: 1px solid #dcdfe6; background: #fff; border-radius: 8px; cursor: pointer; font-size: 16px; }
+			#attach:hover { border-color: #3370ff; }
+			#input { flex: 1; resize: none; height: 40px; max-height: 120px; padding: 8px 10px; border: 1px solid #dcdfe6; border-radius: 8px; font-size: 13px; outline: none; }
+			#input:focus { border-color: #3370ff; }
+			#send { padding: 0 16px; border: none; border-radius: 8px; background: #3370ff; color: #fff; font-size: 13px; cursor: pointer; height: 40px; }
+			#send:disabled { background: #a0cfff; cursor: not-allowed; }
+			#stop { display: none; padding: 0 14px; border: 1px solid #ff4d4f; border-radius: 8px; background: #fff; color: #ff4d4f; font-size: 13px; cursor: pointer; height: 40px; }
+			#stop:disabled { opacity: 0.5; cursor: not-allowed; }
+			#notice { padding: 6px 12px; font-size: 12px; color: #86909c; background: #fffbe6; border-bottom: 1px solid #ffe58f; display: none; }
+			#toast { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); background: rgba(31,35,41,.85); color: #fff; font-size: 12px; padding: 4px 12px; border-radius: 6px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 30; }
+		</style>
+	</head>
+	<body>
+		<div id="app">
+			<header>
+				<span class="stat" title="DeepSeek Harness 网关连接状态">
+					<span class="dot" id="dotHarness"></span>
+					<span class="label">Harness:</span><span class="val" id="textHarness">未连接</span>
+				</span>
+				<span class="stat" title="嘉立创EDA Bridge（run-api-gateway 桥接服务）状态">
+					<span class="dot" id="dotBridge"></span>
+					<span class="label">Bridge:</span><span class="val" id="textBridge">未连接</span>
+				</span>
+				<span style="margin-left:auto;color:#86909c;font-size:11px" id="sessionText"></span>
+				<span style="color:#c9cdd4;font-size:10px" title="面板版本">v1.0.0</span>
+			</header>
+			<div id="projectBar" title="当前对话所操作的 EDA 工程">
+				<span>📁</span>
+				<span id="projectName">未获取</span>
+				<button id="projectToggle" title="选择工程">▾</button>
+				<div id="projectMenu" class="hidden"></div>
+			</div>
+			<div id="toast"></div>
+			<div id="notice">未找到 DeepSeek Harness 网关：请先双击运行 <b>gateway/start.bat</b>（或执行 node gateway/src/index.mjs）启动网关。</div>
+			<div id="messages"></div>
+			<div id="fileChips"></div>
+			<div id="composer">
+				<button id="attach" title="上传文件（txt/pdf/json 等）">📎</button>
+				<input type="file" id="fileInput" hidden multiple />
+				<textarea id="input" placeholder="输入指令，例如：搜索 NE555 芯片并放到原理图（回车发送，Shift+Enter 换行）"></textarea>
+				<button id="send" disabled>发送</button>
+				<button id="stop">停止</button>
+			</div>
+		</div>
+		<script>
+			(function () {
+				'use strict'
+				const $ = (id) => document.getElementById(id)
+				const messages = $('messages')
+				const input = $('input')
+				const sendBtn = $('send')
+				const stopBtn = $('stop')
+				const attachBtn = $('attach')
+				const fileInput = $('fileInput')
+				const fileChips = $('fileChips')
+				const sessionText = $('sessionText')
+				const notice = $('notice')
+				const dotHarness = $('dotHarness')
+				const textHarness = $('textHarness')
+				const dotBridge = $('dotBridge')
+				const textBridge = $('textBridge')
+				const projectName = $('projectName')
+				const projectToggle = $('projectToggle')
+				const projectMenu = $('projectMenu')
+				const toastEl = $('toast')
+
+				const PORTS = [49620, 49621, 49622, 49623, 49624, 49625, 49626, 49627, 49628, 49629]
+				const TEXT_EXTS = ['txt', 'json', 'md', 'markdown', 'csv', 'xml', 'yaml', 'yml', 'log', 'ini', 'cfg', 'ts', 'js', 'py', 'c', 'h', 'cpp', 'svg']
+				let ws = null
+				let sessionId = null
+				let seq = 0
+				const pending = new Map()
+				let busy = false
+				let currentAssistant = null // {el, buffer}
+				const toolCards = new Map() // callId -> {el, name}
+				const pendingFiles = [] // {name, kind, content}
+
+				// ---- 本地历史缓存 ----
+				let memStore = {}
+				function storageGet(key) { try { return localStorage.getItem(key) } catch { return memStore[key] ?? null } }
+				function storageSet(key, val) { try { localStorage.setItem(key, val) } catch { memStore[key] = val } }
+				const SID_KEY = 'dshai.sessionId'
+				const msgsKey = () => 'dshai.msgs.' + sessionId
+				function loadMsgs() {
+					try { const raw = storageGet(msgsKey()); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : [] } catch { return [] }
+				}
+				function saveMsgs(arr) { try { storageSet(msgsKey(), JSON.stringify(arr.slice(-200))) } catch { /* noop */ } }
+				function pushMsg(role, text) { const arr = loadMsgs(); arr.push({ role, text: String(text ?? ''), ts: Date.now() }); saveMsgs(arr) }
+				function replaceLastAssistant(text) {
+					const arr = loadMsgs()
+					for (let i = arr.length - 1; i >= 0; i--) { if (arr[i].role === 'assistant') { arr[i].text = text; break } }
+					saveMsgs(arr)
+				}
+
+				// ---- 状态栏 ----
+				function setHarness(state, text) { dotHarness.className = 'dot ' + state; textHarness.textContent = text }
+				function setBridge(state, text) { dotBridge.className = 'dot ' + state; textBridge.textContent = text }
+				let toastTimer = null
+				function toast(text) {
+					toastEl.textContent = text
+					toastEl.style.opacity = '1'
+					clearTimeout(toastTimer)
+					toastTimer = setTimeout(() => { toastEl.style.opacity = '0' }, 2200)
+				}
+
+				// ---- 迷你 Markdown ----
+				function escapeHtml(s) {
+					return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+				}
+				function inlineMd(s) {
+					return s
+						.replace(/`([^`\n]+)`/g, '<code>$1</code>')
+						.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+						.replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+						.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+				}
+				function mdToHtml(src) {
+					const escaped = escapeHtml(src)
+					const blocks = []
+					let text = escaped.replace(/```([\s\S]*?)```/g, (m, c) => { blocks.push(c); return '\u0000B' + (blocks.length - 1) + '\u0000' })
+					const out = []
+					let list = null
+					const closeList = () => { if (list) { out.push('</' + list + '>'); list = null } }
+					for (const rawLine of text.split('\n')) {
+						const line = rawLine.trimEnd()
+						if (line.trim() === '') { closeList(); continue }
+						const block = line.match(/^\u0000B(\d+)\u0000$/)
+						if (block) { closeList(); out.push('<pre><code>' + inlineMd(blocks[+block[1]]) + '</code></pre>'); continue }
+						const h = line.match(/^(#{1,4})\s+(.*)$/)
+						if (h) { closeList(); out.push('<h' + h[1].length + '>' + inlineMd(h[2]) + '</h' + h[1].length + '>'); continue }
+						const quote = line.match(/^&gt;\s?(.*)$/)
+						if (quote) { closeList(); out.push('<blockquote>' + inlineMd(quote[1]) + '</blockquote>'); continue }
+						const ul = line.match(/^[-*]\s+(.*)$/)
+						if (ul) { if (list !== 'ul') { closeList(); list = 'ul'; out.push('<ul>') } out.push('<li>' + inlineMd(ul[1]) + '</li>'); continue }
+						const ol = line.match(/^\d+[.)]\s+(.*)$/)
+						if (ol) { if (list !== 'ol') { closeList(); list = 'ol'; out.push('<ol>') } out.push('<li>' + inlineMd(ol[1]) + '</li>'); continue }
+						closeList()
+						out.push('<p>' + inlineMd(line) + '</p>')
+					}
+					closeList()
+					return out.join('')
+				}
+
+				// ---- 消息 ----
+				function addMessage(role, html) {
+					const el = document.createElement('div')
+					el.className = 'msg ' + role
+					el.innerHTML = html
+					messages.appendChild(el)
+					messages.scrollTop = messages.scrollHeight
+					return el
+				}
+				function renderHistory() {
+					messages.innerHTML = ''
+					for (const m of loadMsgs()) {
+						if (m.role === 'user') addMessage('user', escapeHtml(m.text))
+						else if (m.role === 'assistant') addMessage('assistant', mdToHtml(m.text))
+					}
+					messages.scrollTop = messages.scrollHeight
+				}
+
+				// ---- RPC ----
+				function rpc(method, params) {
+					return new Promise((resolve, reject) => {
+						if (!ws || ws.readyState !== 1) { reject(new Error('未连接 Harness 网关')); return }
+						const id = String(++seq)
+						pending.set(id, { resolve, reject })
+						ws.send(JSON.stringify({ id, method, params }))
+					})
+				}
+
+				// ---- 连接（完整扫描：网关 + bridge 独立识别）----
+				function probe(port) {
+					return new Promise((resolve) => {
+						const socket = new WebSocket('ws://127.0.0.1:' + port)
+						let settled = false
+						const finish = (v) => { if (!settled) { settled = true; resolve(v) } }
+						const timer = setTimeout(() => { try { socket.close() } catch {} ; finish({ kind: 'none' }) }, 1200)
+						socket.onopen = () => socket.send(JSON.stringify({ id: 'probe-0', method: 'ping' }))
+						socket.onmessage = (ev) => {
+							let msg
+							try { msg = JSON.parse(ev.data) } catch { return }
+							if (msg.type === 'handshake' && msg.service === 'easyeda-bridge') {
+								clearTimeout(timer); try { socket.close() } catch {}
+								finish({ kind: 'bridge', port }); return
+							}
+							if (msg.type === 'hello' && msg.service === 'easyeda-gateway') {
+								clearTimeout(timer); finish({ kind: 'gateway', socket, port }); return
+							}
+							if (msg.id === 'probe-0' && msg.result && msg.result.pong === true) {
+								clearTimeout(timer); finish({ kind: 'gateway', socket, port }); return
+							}
+							if (msg.type === 'handshake' || msg.type === 'hello') {
+								clearTimeout(timer); try { socket.close() } catch {}
+								finish({ kind: 'none' })
+							}
+						}
+						socket.onerror = () => { clearTimeout(timer); finish({ kind: 'none' }) }
+						socket.onclose = () => { clearTimeout(timer); finish({ kind: 'none' }) }
+					})
+				}
+
+				async function connectGateway() {
+					setHarness('busy', '连接中…')
+					setBridge('busy', '检测中…')
+					let gw = null
+					let br = null
+					for (const port of PORTS) {
+						const r = await probe(port)
+						if (r.kind === 'gateway' && !gw) gw = r
+						else if (r.kind === 'bridge' && !br) { br = r.port; setBridge('on', '已连接 (' + r.port + ')') }
+					}
+					if (br) setBridge('on', '已连接 (' + br + ')')
+					else setBridge('off', '未连接')
+					if (gw) {
+						ws = gw.socket
+						wire(ws, gw.port)
+						setHarness('on', '已连接 (' + gw.port + ')')
+						notice.style.display = 'none'
+						sendBtn.disabled = false
+						await ensureSession()
+						refreshProject()
+						return
+					}
+					setHarness('off', '未连接')
+					notice.style.display = 'block'
+					sendBtn.disabled = true
+					setTimeout(connectGateway, 3000)
+				}
+
+				function wire(socket, port) {
+					socket.onmessage = (ev) => {
+						let msg
+						try { msg = JSON.parse(ev.data) } catch { return }
+						if (msg.id !== undefined && pending.has(msg.id)) {
+							const p = pending.get(msg.id)
+							pending.delete(msg.id)
+							if (msg.error) p.reject(new Error(msg.error))
+							else p.resolve(msg.result)
+							return
+						}
+						if (msg.type === 'event') renderEvent(msg.event)
+						if (msg.type === 'turn') {
+							busy = false
+							stopBtn.style.display = 'none'
+							stopBtn.disabled = false
+							sendBtn.disabled = false
+							input.disabled = false
+							setHarness('on', '已连接 (' + port + ')')
+							if (msg.state === 'cancelled') {
+								addMessage('tool', '<span class="toolName">⏹ 已停止当前指令</span>')
+							} else if (msg.state === 'error' && msg.error) {
+								addMessage('error', '轮次出错：' + escapeHtml(msg.error))
+							}
+							if (currentAssistant && currentAssistant.buffer) {
+								const arr = loadMsgs()
+								let lastIdx = -1
+								for (let i = arr.length - 1; i >= 0; i--) { if (arr[i].role === 'assistant') { lastIdx = i; break } }
+								if (lastIdx >= 0) { arr[lastIdx].text = currentAssistant.buffer; saveMsgs(arr) }
+								else pushMsg('assistant', currentAssistant.buffer)
+							}
+							currentAssistant = null
+							toolCards.clear()
+							refreshProject() // 模型可能切换了工程
+						}
+					}
+					socket.onclose = () => {
+						setHarness('off', '已断开，重连中…')
+						sendBtn.disabled = true
+						ws = null
+						setTimeout(connectGateway, 2000)
+					}
+					socket.onerror = () => { /* onclose 处理 */ }
+				}
+
+				// ---- 会话 ----
+				async function ensureSession() {
+					const cached = storageGet(SID_KEY)
+					if (cached) {
+						try {
+							const r = await rpc('session.resume', { sessionId: cached })
+							sessionId = r.sessionId
+							sessionText.textContent = sessionId.slice(0, 12) + '…'
+							renderHistory()
+							return
+						} catch { /* 失效则新建 */ }
+					}
+					const r = await rpc('session.create')
+					sessionId = r.sessionId
+					storageSet(SID_KEY, sessionId)
+					sessionText.textContent = sessionId.slice(0, 12) + '…'
+					renderHistory()
+				}
+
+				// ---- 工程选择 ----
+				async function refreshProject() {
+					try {
+						const r = await rpc('eda.current_project')
+						projectName.textContent = r.project ? r.project.name : '（未打开工程）'
+						projectName.title = r.project ? r.project.uuid : ''
+					} catch { projectName.textContent = '（获取失败）' }
+				}
+				async function toggleProjectMenu() {
+					if (!projectMenu.classList.contains('hidden')) { projectMenu.classList.add('hidden'); return }
+					projectMenu.innerHTML = '<div class="pmessage">加载中…</div>'
+					projectMenu.classList.remove('hidden')
+					try {
+						const r = await rpc('eda.list_projects')
+						const projects = r.projects || []
+						if (projects.length === 0) { projectMenu.innerHTML = '<div class="pmessage">暂无工程</div>'; return }
+						projectMenu.innerHTML = ''
+						for (const p of projects) {
+							const item = document.createElement('div')
+							item.className = 'pitem'
+							item.innerHTML = escapeHtml(p.name) + '<div class="pmeta">' + escapeHtml(p.team || '') + '</div>'
+							item.addEventListener('click', async () => {
+								projectMenu.classList.add('hidden')
+								if (window.confirm && !window.confirm('切换到工程「' + p.name + '」？\n注意：若当前工程有未保存更改，切换可能丢失。')) return
+								try {
+									const r = await rpc('eda.open_project', { projectUuid: p.uuid })
+									toast(r.opened ? '已切换工程：' + p.name : '切换工程失败')
+									refreshProject()
+								} catch (err) { toast('切换失败：' + err.message) }
+							})
+							projectMenu.appendChild(item)
+						}
+					} catch (err) {
+						projectMenu.innerHTML = '<div class="pmessage">获取工程列表失败：' + escapeHtml(err.message) + '</div>'
+					}
+				}
+
+				// ---- 文件上传 ----
+				function renderChips() {
+					fileChips.innerHTML = ''
+					for (let i = 0; i < pendingFiles.length; i++) {
+						const f = pendingFiles[i]
+						const chip = document.createElement('span')
+						chip.className = 'chip'
+						chip.innerHTML = '📄 ' + escapeHtml(f.name) + ' <span class="x">×</span>'
+						chip.querySelector('.x').addEventListener('click', () => { pendingFiles.splice(i, 1); renderChips() })
+						fileChips.appendChild(chip)
+					}
+				}
+				attachBtn.addEventListener('click', () => fileInput.click())
+				fileInput.addEventListener('change', async () => {
+					for (const file of Array.from(fileInput.files || [])) {
+						const name = file.name || 'file'
+						const ext = (name.split('.').pop() || '').toLowerCase()
+						try {
+							if (ext === 'pdf') {
+								if (file.size > 50 * 1024 * 1024) { toast('PDF 超过 50MB，已跳过：' + name); continue }
+								const buf = await file.arrayBuffer()
+								let binary = ''
+								const bytes = new Uint8Array(buf)
+								const chunk = 0x8000
+								for (let i = 0; i < bytes.length; i += chunk) {
+									binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk))
+								}
+								pendingFiles.push({ name, kind: 'pdf', content: btoa(binary) })
+							} else if (TEXT_EXTS.includes(ext)) {
+								if (file.size > 2 * 1024 * 1024) { toast('文本文件超过 2MB，已跳过：' + name); continue }
+								const text = await file.text()
+								pendingFiles.push({ name, kind: 'text', content: text })
+							} else {
+								toast('不支持的文件类型：' + name)
+								continue
+							}
+						} catch (err) { toast('读取文件失败：' + name + '（' + err.message + '）') }
+					}
+					fileInput.value = ''
+					renderChips()
+				})
+
+				// ---- 事件渲染 ----
+				function renderEvent(e) {
+					if (e.type === 'assistant/chunk') {
+						const chunk = e.data && e.data.chunk
+						if (chunk && chunk.type === 'text') appendAssistantText(chunk.text)
+						return
+					}
+					if (e.type === 'assistant/message') {
+						const blocks = e.data && e.data.message ? e.data.message.content : []
+						const text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('')
+						if (text) appendAssistantText(text)
+						return
+					}
+					if (e.type === 'tool/call') {
+						const name = e.data && e.data.name ? e.data.name : '工具'
+						const callId = e.data && e.data.callId ? String(e.data.callId) : String(Math.random())
+						const el = addMessage('tool', '<span class="toolName">⏳ 执行中: ' + escapeHtml(name) + '</span>')
+						toolCards.set(callId, { el, name })
+						return
+					}
+					if (e.type === 'tool/result') {
+						const callId = e.data && e.data.callId ? String(e.data.callId) : null
+						const card = callId && toolCards.get(callId)
+						if (card) {
+							const failed = e.data && (e.data.error || (e.data.message && e.data.message.isError))
+							card.el.className = 'msg tool' + (failed ? ' error' : '')
+							card.el.innerHTML = '<span class="toolName">' + (failed ? '❌ 执行失败: ' : '✅ 执行完成: ') + escapeHtml(card.name) + '</span>'
+							toolCards.delete(callId)
+						}
+						return
+					}
+				}
+
+				function appendAssistantText(text) {
+					if (!currentAssistant) {
+						currentAssistant = { el: addMessage('assistant', ''), buffer: '' }
+						pushMsg('assistant', '')
+					}
+					currentAssistant.buffer += text
+					currentAssistant.el.innerHTML = mdToHtml(currentAssistant.buffer)
+					messages.scrollTop = messages.scrollHeight
+				}
+
+				// ---- 发送 / 停止 ----
+				async function sendMessage() {
+					const text = input.value.trim()
+					if ((!text && pendingFiles.length === 0) || busy) return
+					if (text) { addMessage('user', escapeHtml(text)); pushMsg('user', text) }
+					else { addMessage('user', '📄 上传了 ' + pendingFiles.length + ' 个文件'); pushMsg('user', '📄 上传了 ' + pendingFiles.length + ' 个文件') }
+					input.value = ''
+					busy = true
+					sendBtn.disabled = true
+					stopBtn.style.display = 'inline-block'
+					stopBtn.disabled = false
+					input.disabled = true
+					currentAssistant = null
+					toolCards.clear()
+					setHarness('busy', '思考中…')
+					const files = pendingFiles.splice(0, pendingFiles.length)
+					renderChips()
+					try {
+						await rpc('session.send', { text, files })
+					} catch (err) {
+						busy = false
+						stopBtn.style.display = 'none'
+						sendBtn.disabled = false
+						input.disabled = false
+						setHarness('on', '已连接')
+						addMessage('error', escapeHtml(err.message))
+					}
+				}
+
+				async function stopTurn() {
+					if (!busy || !ws) return
+					stopBtn.disabled = true
+					try { await rpc('session.cancel') } catch { /* 忽略 */ }
+				}
+
+				sendBtn.addEventListener('click', sendMessage)
+				stopBtn.addEventListener('click', stopTurn)
+				projectToggle.addEventListener('click', toggleProjectMenu)
+				document.addEventListener('click', (ev) => {
+					if (!projectMenu.classList.contains('hidden') && !projectBar.contains(ev.target)) projectMenu.classList.add('hidden')
+				})
+				input.addEventListener('keydown', (ev) => {
+					if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); sendMessage() }
+				})
+
+				connectGateway()
+			})()
+		</script>
+	</body>
+</html>

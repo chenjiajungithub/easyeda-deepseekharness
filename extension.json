@@ -1,0 +1,74 @@
+{
+	"name": "easyeda-deepseekharness",
+	"uuid": "5f80a526551f4d498c510b9400da73e2",
+	"displayName": "ai助手（deepseek-harness）",
+	"description": "在嘉立创EDA专业版内接入 DeepSeek Harness：自然语言驱动原理图/PCB 设计（搜索器件、放置、连线），支持上传数据手册等文件。",
+	"version": "1.0.0",
+	"publisher": "jlc-chen",
+	"engines": {
+		"eda": "^3.2.0"
+	},
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "extension-store",
+		"url": ""
+	},
+	"categories": "Other",
+	"keywords": [
+		"Tool"
+	],
+	"images": {
+		"logo": "./images/logo.png"
+	},
+	"homepage": "",
+	"bugs": "",
+	"activationEvents": {},
+	"entry": "./dist/index",
+	"dependentExtensions": {},
+	"headerMenus": {
+		"home": [
+			{
+				"id": "dsah-ai-home",
+				"title": "AI 助手",
+				"menuItems": [
+					{
+						"id": "openAIPanel",
+						"title": "打开 AI 助手...",
+						"registerFn": "openAIPanel"
+					},
+					{
+						"id": "About",
+						"title": "About...",
+						"registerFn": "about"
+					}
+				]
+			}
+		],
+		"sch": [
+			{
+				"id": "dsah-ai-sch",
+				"title": "AI 助手",
+				"menuItems": [
+					{
+						"id": "openAIPanel",
+						"title": "打开 AI 助手...",
+						"registerFn": "openAIPanel"
+					}
+				]
+			}
+		],
+		"pcb": [
+			{
+				"id": "dsah-ai-pcb",
+				"title": "AI 助手",
+				"menuItems": [
+					{
+						"id": "openAIPanel",
+						"title": "打开 AI 助手...",
+						"registerFn": "openAIPanel"
+					}
+				]
+			}
+		]
+	}
+}
