@@ -13,6 +13,7 @@ import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import http from 'node:http'
 
@@ -244,11 +245,64 @@ function registerEdaTools(ctx) {
   }
 }
 
+// ================= 模型设置（读/写 $DSH_HOME/settings.yaml 的 agent-default-model） =================
+const yamlMod = await import(resolvePkg('js-yaml'))
+const requireYaml = yamlMod.default ?? yamlMod
+const SETTINGS_PATH = join(DSH_HOME, 'settings.yaml')
+const DEFAULT_MODEL = { provider: 'deepseek-official', model: 'deepseek-v4-flash' }
+
+function readSettings() {
+  let doc = {}
+  try {
+    const s = readFileSync(SETTINGS_PATH, 'utf8')
+    const parsed = requireYaml.load(s)
+    if (parsed && typeof parsed === 'object') doc = parsed
+  } catch { /* 使用默认 */ }
+  return doc
+}
+function readDefaultModel() {
+  const m = readSettings()?.['agent-default-model']
+  if (m && typeof m?.provider === 'string' && typeof m?.model === 'string') {
+    return { provider: m.provider, model: m.model }
+  }
+  return { ...DEFAULT_MODEL }
+}
+function listModels() {
+  const doc = readSettings()
+  const models = []
+  const ds = doc?.['llm-deepseek']?.models
+  if (Array.isArray(ds)) {
+    for (const m of ds) models.push({ provider: 'deepseek-official', model: m?.id, name: m?.name || m?.id })
+  }
+  const provs = doc?.['llm-pi-ai']?.providers
+  if (provs && typeof provs === 'object') {
+    for (const [route, cfg] of Object.entries(provs)) {
+      const ms = cfg?.models
+      if (Array.isArray(ms)) {
+        for (const m of ms) models.push({ provider: route, model: m?.id, name: (route === 'deepseek-official' ? '' : '') + (m?.name || m?.id), vendor: route })
+      }
+    }
+  }
+  if (models.length === 0) models.push({ ...DEFAULT_MODEL, name: DEFAULT_MODEL.model })
+  return { current: readDefaultModel(), models }
+}
+function setModel(provider, model) {
+  const doc = readSettings()
+  const prev = doc?.['agent-default-model'] ?? {}
+  doc['agent-default-model'] = {
+    provider: String(provider),
+    model: String(model),
+    ...(typeof prev?.reasoningEffort === 'string' ? { reasoningEffort: prev.reasoningEffort } : {}),
+  }
+  writeFileSync(SETTINGS_PATH, requireYaml.dump(doc))
+  return { provider: String(provider), model: String(model) }
+}
+
 async function createAgent(sessionId) {
-  // agentOptions 默认值（settings.yaml 的 agent-default-model 会覆盖）
+  const dm = readDefaultModel()
   const handle = await ctx.agents.create({
     sessionId,
-    agentOptions: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+    agentOptions: { provider: dm.provider, model: dm.model },
     meta: { cwd: process.cwd() },
   })
   return handle.agent
@@ -256,9 +310,10 @@ async function createAgent(sessionId) {
 
 async function resumeAgent(sessionId) {
   // 恢复持久化会话（$DSH_HOME/sessions 下的 JSONL）
+  const dm = readDefaultModel()
   const handle = await ctx.agents.resume({
     resumeSessionId: sessionId,
-    agentOptions: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+    agentOptions: { provider: dm.provider, model: dm.model },
   })
   return handle.agent
 }
@@ -395,6 +450,19 @@ wss.on('connection', (ws, req) => {
         if (typeof uuid !== 'string' || uuid === '') throw new Error('projectUuid is required')
         const ok = await executeOnEda(`return await eda.dmt_Project.openProject(${JSON.stringify(uuid)})`)
         ws.send(JSON.stringify({ id, result: { opened: ok } }))
+        return
+      }
+      if (method === 'model.list') {
+        ws.send(JSON.stringify({ id, result: listModels() }))
+        return
+      }
+      if (method === 'model.set') {
+        const { provider, model } = params ?? {}
+        if (typeof provider !== 'string' || provider === '' || typeof model !== 'string' || model === '') {
+          throw new Error('provider and model are required')
+        }
+        const r = setModel(provider, model)
+        ws.send(JSON.stringify({ id, result: { saved: true, ...r }, note: '新对话将使用所选模型' }))
         return
       }
       ws.send(JSON.stringify({ id, error: `unknown method: ${method}` }))

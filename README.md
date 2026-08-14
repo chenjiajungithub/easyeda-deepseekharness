@@ -1,5 +1,3 @@
-[简体中文](#) | [English](./README.en.md) | [繁體中文](./README.zh-Hant.md) | [日本語](./README.ja.md) | [Русский](./README.ru.md)
-
 # ai助手（deepseek-harness）
 
 嘉立创EDA专业版（EasyEDA Pro）扩展：在 EDA 内接入 **DeepSeek Harness**，用自然语言驱动原理图 / PCB 设计。
@@ -13,6 +11,14 @@
                                    ▼
                           嘉立创EDA（经 API Gateway 桥接执行 eda.* API）
 ```
+
+## 插件展示
+
+![运行截图](./images/show1.png)
+![运行截图](./images/show2.png)
+![运行截图](./images/show3.png)
+![运行截图](./images/show4.png)
+
 
 ## 功能特性
 
@@ -46,10 +52,11 @@ DeepSeek Harness 与本地网关均基于 Node.js 运行。
 
 ### 3. 配置 DeepSeek API Key
 
-AI 对话需要调用 DeepSeek 大模型 API，需要有效凭证：
+AI 对话需要调用大模型 API，需要有效凭证：
 
-- 在 DeepSeek 开放平台申请 API Key（`sk-...`）
+- **DeepSeek 官方**（默认）：在 [DeepSeek 开放平台](https://platform.deepseek.com/) 申请 API Key（`sk-...`）
 - 在 DeepSeek Harness 的配置中填写（`$DSH_HOME\.credentials.yaml`，或运行 `dsh web` 后在设置页配置模型凭证）
+- 也支持配置**其它模型供应商**（如 MiniMax、GLM、Kimi、Qwen、Grok 等）：在 DeepSeek Harness 的模型设置中添加供应商与 API Key，之后即可在扩展面板右上角「模型」按钮中切换
 - 配置完成后，可用 `dsh web` 随便发起一次对话验证凭证是否有效
 
 ### 4. 嘉立创EDA专业版
@@ -111,18 +118,41 @@ AI 对话需要调用 DeepSeek 大模型 API，需要有效凭证：
    - **run-api-gateway**（API Gateway）
 4. （推荐）安装 **easyeda-api Skill**（命令见上文第一节第 5 项）
 5. 在嘉立创EDA中开启扩展「外部交互权限」（见第二节）
-6. **启动本地网关**（AI 引擎所在，保持窗口运行）：
+6. **下载网关**（AI 引擎所在，需要单独安装）：
+
+   本地网关是 DeepSeek Harness 的本地运行组件，**不在扩展包内**，需要单独下载。扩展广场发布版不含网关代码，网关需从开源仓库获取。
+
+   - 仓库地址：`https://github.com/chenjiajungithub/easyeda-deepseekharness`
+   - 从仓库中下载压缩包 **`gateway.rar`**（或解压源码中的 `gateway/` 目录），解压后得到 `gateway\` 目录
+   - `gateway\` 目录包含的文件（相对路径清单）：
+     ```
+     gateway\start.bat                  一键启动脚本（推荐）
+     gateway\install-autostart.bat      注册开机自启动（可选）
+     gateway\uninstall-autostart.bat    取消开机自启动（可选）
+     gateway\src\index.mjs              网关主程序
+     gateway\cordis.yml                 网关组合配置
+     gateway\package.json               依赖声明
+     gateway\scripts\gen-cordis.mjs     配置生成脚本（一般无需运行）
+     ```
+   - 若使用源码包（已 clone 完整项目），则网关目录已在项目内，直接进入第 7 步启动即可。
+
+7. **启动本地网关**（保持窗口运行）：
 
    ```powershell
+   # 方式一：在解压出的 gateway 目录里双击
+   start.bat
+
+   # 方式二：命令行（在解压出的 gateway 目录的上级，项目根目录执行）
    node gateway/src/index.mjs
    ```
 
+   > 启动前需先完成第一节的 Node.js 与 DeepSeek Harness 安装；若 `$DSH_HOME` 非默认位置，先设置环境变量 `DSH_HOME`。
    出现 `[gateway] boot ok. ws://127.0.0.1:49620` 即成功。
 
-   > 提示：网关是 DeepSeek Harness 的本地运行组件，依赖第一节第 2 项安装的 Harness 环境；
-   > 需在扩展源码根目录下执行上述命令（源码获取见「四、从源码安装」）。
-   > 若使用源码包，双击 `gateway\start.bat` 亦可一键启动。
-7. 在 EDA 菜单栏找到 **「AI 助手」→「打开 AI 助手...」**，打开聊天面板即可使用
+   > ✨ **可选：让网关自动启动。** 解压出的 `gateway\` 目录里双击运行 `install-autostart.bat`，
+   > 网关将注册为 Windows 开机自启（计划任务 `easyeda-deepseekharness-gateway`），以后无需手动启动。
+   > 取消自启动：运行 `gateway\uninstall-autostart.bat`。
+8. 在 EDA 菜单栏找到 **「AI 助手」→「打开 AI 助手...」**，打开聊天面板即可使用
 
 ---
 
@@ -185,7 +215,13 @@ AI 对话需要调用 DeepSeek 大模型 API，需要有效凭证：
 | 对话 | 在输入框输入指令，回车发送；「停止」按钮可中止当前生成 |
 | 工程选择 | 工程条（📁 当前工程名 ▾）下拉切换操作的 EDA 工程 |
 | 文件上传 | 点击 📎 上传 txt / pdf / json 等文件，AI 自动阅读 |
+| 模型切换 | 右上角「模型」按钮枚举已配置的模型供应商（DeepSeek 官方 / MiniMax / GLM / Kimi / Qwen 等），一键切换，新对话生效 |
 | EDA 操作 | AI 可调用工具完成器件搜索、放置、电源/地标识、查看工程状态 |
+
+### 模型切换与余额处理
+
+- 右上角「模型」按钮会列出你在 DeepSeek Harness 中已配置的全部供应商与模型，点击即可切换，**新对话生效**（当前对话不中断）。
+- 若当前供应商 API 余额不足，发送后会收到明确提示（例如 `Insufficient Balance`），此时点击「模型」切换到其它已配置供应商，或将默认供应商切回一个有余额的即可。
 
 ### 典型示例
 
@@ -213,7 +249,8 @@ AI 对话需要调用 DeepSeek 大模型 API，需要有效凭证：
 
 ### 3. 发送消息后无响应
 
-- 确认 DeepSeek API Key 已配置且有效（可先用 `dsh web` 验证）
+- 确认供应商 API Key 已配置且有效（可先用 `dsh web` 验证）
+- 若提示余额不足（Insufficient Balance）：点击右上角「模型」切换到其他已配置供应商
 - 点「停止」后重试；查看网关窗口是否有报错日志
 
 ### 4. 搜索器件报错或结果为空

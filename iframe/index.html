@@ -1,14 +1,31 @@
 <!doctype html>
 <html lang="zh-Hans">
 	<head>
-		<title>AI 助手 (DeepSeek Harness)</title>
+		<title>AI 助手</title>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<style>
 			* { box-sizing: border-box; margin: 0; padding: 0; }
 			html, body { height: 100%; font-family: system-ui, "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #1f2329; }
-			#app { display: flex; flex-direction: column; height: 100%; }
-			header { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #fff; border-bottom: 1px solid #e5e6eb; font-size: 12px; flex-wrap: wrap; }
+			#app { display: flex; height: 100%; overflow: hidden; }
+			/* ---- 左侧会话列表 ---- */
+			#sidebar { width: 168px; flex: none; background: #f0f1f3; border-right: 1px solid #e5e6eb; display: flex; flex-direction: column; }
+			#sidebarHead { padding: 8px 10px; border-bottom: 1px solid #e5e6eb; }
+			#newSessionBtn { width: 100%; padding: 6px 0; border: 1px solid #dcdfe6; background: #fff; border-radius: 6px; cursor: pointer; font-size: 12px; color: #3370ff; }
+			#newSessionBtn:hover { border-color: #3370ff; }
+			#sessionList { flex: 1; overflow-y: auto; padding: 6px; }
+			.sitem { position: relative; padding: 7px 8px; margin-bottom: 3px; border-radius: 6px; cursor: pointer; font-size: 12px; color: #1f2329; }
+			.sitem:hover { background: #e5e7eb; }
+			.sitem.cur { background: #dbe7ff; color: #174ebf; }
+			.sitem .stitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.sitem .stime { font-size: 10px; color: #86909c; margin-top: 2px; }
+			.sitem .sdel { position: absolute; right: 5px; top: 5px; color: #86909c; font-weight: 700; cursor: pointer; display: none; }
+			.sitem:hover .sdel { display: block; }
+			.sitem .sdel:hover { color: #cf1322; }
+			#sidebarFoot { padding: 6px 10px; font-size: 10px; color: #a9aeb8; border-top: 1px solid #e5e6eb; }
+			/* ---- 主区 ---- */
+			#main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+			header { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #fff; border-bottom: 1px solid #e5e6eb; font-size: 12px; flex-wrap: wrap; }
 			.stat { display: flex; align-items: center; gap: 4px; }
 			.dot { width: 8px; height: 8px; border-radius: 50%; background: #bbb; flex: none; }
 			.dot.on { background: #34c759; }
@@ -16,16 +33,10 @@
 			.dot.busy { background: #ff9500; }
 			.stat .label { color: #86909c; }
 			.stat .val { color: #1f2329; }
-			#projectBar { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 12px; background: #fafbfc; border-bottom: 1px solid #e5e6eb; font-size: 12px; }
-			#projectName { flex: 1; color: #1f2329; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			#projectToggle { border: 1px solid #dcdfe6; background: #fff; border-radius: 4px; padding: 1px 8px; cursor: pointer; font-size: 12px; color: #4e5969; }
-			#projectToggle:hover { border-color: #3370ff; color: #3370ff; }
-			#projectMenu { position: absolute; top: 28px; left: 12px; right: 12px; background: #fff; border: 1px solid #dcdfe6; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); max-height: 220px; overflow-y: auto; z-index: 20; }
-			#projectMenu.hidden { display: none; }
-			#projectMenu .pitem { padding: 7px 12px; cursor: pointer; border-bottom: 1px solid #f2f3f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			#projectMenu .pitem:hover { background: #f0f5ff; }
-			#projectMenu .pitem .pmeta { color: #86909c; font-size: 11px; }
-			#projectMenu .pmessage { padding: 8px 12px; color: #86909c; }
+			#projectBar { display: flex; align-items: center; gap: 6px; padding: 5px 12px; background: #fafbfc; border-bottom: 1px solid #e5e6eb; font-size: 12px; }
+			#projectBar > span { color: #4e5969; flex: none; }
+			#projectSelect { flex: 1; min-width: 0; max-width: 260px; height: 22px; border: 1px solid #dcdfe6; border-radius: 4px; background: #fff; font-size: 12px; color: #1f2329; padding: 0 4px; }
+			#modelSelect { height: 22px; border: 1px solid #dcdfe6; border-radius: 4px; background: #fff; font-size: 12px; color: #1f2329; padding: 0 4px; max-width: 150px; }
 			#messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 			.msg { max-width: 90%; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.6; word-break: break-word; }
 			.msg.user { align-self: flex-end; background: #3370ff; color: #fff; white-space: pre-wrap; }
@@ -59,39 +70,45 @@
 			#stop { display: none; padding: 0 14px; border: 1px solid #ff4d4f; border-radius: 8px; background: #fff; color: #ff4d4f; font-size: 13px; cursor: pointer; height: 40px; }
 			#stop:disabled { opacity: 0.5; cursor: not-allowed; }
 			#notice { padding: 6px 12px; font-size: 12px; color: #86909c; background: #fffbe6; border-bottom: 1px solid #ffe58f; display: none; }
-			#toast { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); background: rgba(31,35,41,.85); color: #fff; font-size: 12px; padding: 4px 12px; border-radius: 6px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 30; }
+			#toast { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); background: rgba(31,35,41,.85); color: #fff; font-size: 12px; padding: 4px 12px; border-radius: 6px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 1200; }
 		</style>
 	</head>
 	<body>
 		<div id="app">
-			<header>
-				<span class="stat" title="DeepSeek Harness 网关连接状态">
-					<span class="dot" id="dotHarness"></span>
-					<span class="label">Harness:</span><span class="val" id="textHarness">未连接</span>
-				</span>
-				<span class="stat" title="嘉立创EDA Bridge（run-api-gateway 桥接服务）状态">
-					<span class="dot" id="dotBridge"></span>
-					<span class="label">Bridge:</span><span class="val" id="textBridge">未连接</span>
-				</span>
-				<span style="margin-left:auto;color:#86909c;font-size:11px" id="sessionText"></span>
-				<span style="color:#c9cdd4;font-size:10px" title="面板版本">v1.0.0</span>
-			</header>
-			<div id="projectBar" title="当前对话所操作的 EDA 工程">
-				<span>📁</span>
-				<span id="projectName">未获取</span>
-				<button id="projectToggle" title="选择工程">▾</button>
-				<div id="projectMenu" class="hidden"></div>
+			<div id="sidebar">
+				<div id="sidebarHead"><button id="newSessionBtn">+ 新建会话</button></div>
+				<div id="sessionList"></div>
+				<div id="sidebarFoot">多会话 · 按工程/主题区分</div>
 			</div>
-			<div id="toast"></div>
-			<div id="notice">未找到 DeepSeek Harness 网关：请先双击运行 <b>gateway/start.bat</b>（或执行 node gateway/src/index.mjs）启动网关。</div>
-			<div id="messages"></div>
-			<div id="fileChips"></div>
-			<div id="composer">
-				<button id="attach" title="上传文件（txt/pdf/json 等）">📎</button>
-				<input type="file" id="fileInput" hidden multiple />
-				<textarea id="input" placeholder="输入指令，例如：搜索 NE555 芯片并放到原理图（回车发送，Shift+Enter 换行）"></textarea>
-				<button id="send" disabled>发送</button>
-				<button id="stop">停止</button>
+			<div id="main">
+				<header>
+					<span class="stat" title="DeepSeek Harness 网关连接状态">
+						<span class="dot" id="dotHarness"></span>
+						<span class="label">Harness:</span><span class="val" id="textHarness">未连接</span>
+					</span>
+					<span class="stat" title="嘉立创EDA Bridge（run-api-gateway 桥接服务）状态">
+						<span class="dot" id="dotBridge"></span>
+						<span class="label">Bridge:</span><span class="val" id="textBridge">未连接</span>
+					</span>
+					<span style="margin-left:auto;color:#86909c;font-size:11px" id="sessionText"></span>
+					<select id="modelSelect" title="切换模型"><option>模型</option></select>
+					<span style="color:#c9cdd4;font-size:10px" title="面板版本">v1.0.0</span>
+				</header>
+				<div id="projectBar">
+					<span>📁</span>
+					<select id="projectSelect" title="切换当前 EDA 工程"><option>加载中…</option></select>
+				</div>
+				<div id="toast"></div>
+				<div id="notice">未找到 DeepSeek Harness 网关：请先启动本地网关（下载 gateway.rar 解压后运行 start.bat，或执行 node gateway/src/index.mjs）。</div>
+				<div id="messages"></div>
+				<div id="fileChips"></div>
+				<div id="composer">
+					<button id="attach" title="上传文件（txt/pdf/json 等）">📎</button>
+					<input type="file" id="fileInput" hidden multiple />
+					<textarea id="input" placeholder="输入指令，例如：搜索 NE555 芯片并放到原理图（回车发送，Shift+Enter 换行）"></textarea>
+					<button id="send" disabled>发送</button>
+					<button id="stop">停止</button>
+				</div>
 			</div>
 		</div>
 		<script>
@@ -111,37 +128,54 @@
 				const textHarness = $('textHarness')
 				const dotBridge = $('dotBridge')
 				const textBridge = $('textBridge')
-				const projectName = $('projectName')
-				const projectToggle = $('projectToggle')
-				const projectMenu = $('projectMenu')
+				const projectSelect = $('projectSelect')
+				const modelSelect = $('modelSelect')
+				const sessionListEl = $('sessionList')
+				const newSessionBtn = $('newSessionBtn')
 				const toastEl = $('toast')
 
 				const PORTS = [49620, 49621, 49622, 49623, 49624, 49625, 49626, 49627, 49628, 49629]
 				const TEXT_EXTS = ['txt', 'json', 'md', 'markdown', 'csv', 'xml', 'yaml', 'yml', 'log', 'ini', 'cfg', 'ts', 'js', 'py', 'c', 'h', 'cpp', 'svg']
 				let ws = null
-				let sessionId = null
+				let activeId = null // 当前活动会话 id
 				let seq = 0
 				const pending = new Map()
 				let busy = false
 				let currentAssistant = null // {el, buffer}
 				const toolCards = new Map() // callId -> {el, name}
 				const pendingFiles = [] // {name, kind, content}
+				let projectsCache = [] // {uuid,name,team}
 
 				// ---- 本地历史缓存 ----
 				let memStore = {}
 				function storageGet(key) { try { return localStorage.getItem(key) } catch { return memStore[key] ?? null } }
 				function storageSet(key, val) { try { localStorage.setItem(key, val) } catch { memStore[key] = val } }
-				const SID_KEY = 'dshai.sessionId'
-				const msgsKey = () => 'dshai.msgs.' + sessionId
-				function loadMsgs() {
-					try { const raw = storageGet(msgsKey()); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : [] } catch { return [] }
+				const SESS_KEY = 'dshai.sessions'
+				const ACTIVE_KEY = 'dshai.activeId'
+				function loadSessions() {
+					try { const raw = storageGet(SESS_KEY); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : [] } catch { return [] }
 				}
-				function saveMsgs(arr) { try { storageSet(msgsKey(), JSON.stringify(arr.slice(-200))) } catch { /* noop */ } }
-				function pushMsg(role, text) { const arr = loadMsgs(); arr.push({ role, text: String(text ?? ''), ts: Date.now() }); saveMsgs(arr) }
-				function replaceLastAssistant(text) {
-					const arr = loadMsgs()
-					for (let i = arr.length - 1; i >= 0; i--) { if (arr[i].role === 'assistant') { arr[i].text = text; break } }
-					saveMsgs(arr)
+				function saveSessions(arr) { try { storageSet(SESS_KEY, JSON.stringify(arr.slice(-50))) } catch { /* noop */ } }
+				function saveActive() { try { storageSet(ACTIVE_KEY, activeId) } catch { /* noop */ } }
+				function msgsKey(id) { return 'dshai.msgs.' + id }
+				function loadMsgs(id) {
+					try { const raw = storageGet(msgsKey(id)); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : [] } catch { return [] }
+				}
+				function saveMsgs(id, arr) { try { storageSet(msgsKey(id), JSON.stringify(arr.slice(-200))) } catch { /* noop */ } }
+				function pushMsg(role, text) {
+					const id = activeId
+					if (!id) return
+					const arr = loadMsgs(id)
+					arr.push({ role, text: String(text ?? ''), ts: Date.now() })
+					saveMsgs(id, arr)
+				}
+				function updateSessionTitle(id, firstLine) {
+					const sessions = loadSessions()
+					const s = sessions.find(x => x.id === id)
+					if (s) {
+						s.title = String(firstLine || '').replace(/\s+/g, ' ').trim().slice(0, 24) || '新会话'
+						saveSessions(sessions)
+					}
 				}
 
 				// ---- 状态栏 ----
@@ -152,7 +186,7 @@
 					toastEl.textContent = text
 					toastEl.style.opacity = '1'
 					clearTimeout(toastTimer)
-					toastTimer = setTimeout(() => { toastEl.style.opacity = '0' }, 2200)
+					toastTimer = setTimeout(() => { toastEl.style.opacity = '0' }, 2400)
 				}
 
 				// ---- 迷你 Markdown ----
@@ -204,11 +238,36 @@
 				}
 				function renderHistory() {
 					messages.innerHTML = ''
-					for (const m of loadMsgs()) {
+					if (!activeId) return
+					for (const m of loadMsgs(activeId)) {
 						if (m.role === 'user') addMessage('user', escapeHtml(m.text))
 						else if (m.role === 'assistant') addMessage('assistant', mdToHtml(m.text))
+						else if (m.role === 'tool') addMessage('tool', escapeHtml(m.text))
 					}
 					messages.scrollTop = messages.scrollHeight
+				}
+
+				// ---- 会话列表 ----
+				function fmtTime(ts) {
+					const d = new Date(ts)
+					const p = (n) => String(n).padStart(2, '0')
+					return (d.getMonth() + 1) + '-' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+				}
+				function renderSessionList() {
+					sessionListEl.innerHTML = ''
+					const sessions = loadSessions()
+					if (sessions.length === 0) {
+						sessionListEl.innerHTML = '<div style="padding:8px;color:#86909c;font-size:11px">暂无会话，点击上方新建</div>'
+						return
+					}
+					for (const s of sessions) {
+						const el = document.createElement('div')
+						el.className = 'sitem' + (s.id === activeId ? ' cur' : '')
+						el.innerHTML = '<div class="stitle">' + escapeHtml(s.title || '新会话') + '</div><div class="stime">' + fmtTime(s.ts) + '</div><span class="sdel" title="删除会话">×</span>'
+						el.addEventListener('click', () => { if (s.id !== activeId) switchToSession(s.id) })
+						el.querySelector('.sdel').addEventListener('click', (ev) => { ev.stopPropagation(); deleteSession(s.id) })
+						sessionListEl.appendChild(el)
+					}
 				}
 
 				// ---- RPC ----
@@ -271,7 +330,8 @@
 						notice.style.display = 'none'
 						sendBtn.disabled = false
 						await ensureSession()
-						refreshProject()
+						refreshProjects()
+						refreshModels()
 						return
 					}
 					setHarness('off', '未连接')
@@ -302,18 +362,20 @@
 							if (msg.state === 'cancelled') {
 								addMessage('tool', '<span class="toolName">⏹ 已停止当前指令</span>')
 							} else if (msg.state === 'error' && msg.error) {
-								addMessage('error', '轮次出错：' + escapeHtml(msg.error))
+								addMessage('error', escapeHtml(friendlyError(msg.error)))
 							}
 							if (currentAssistant && currentAssistant.buffer) {
-								const arr = loadMsgs()
+								const id = activeId
+								const arr = loadMsgs(id)
 								let lastIdx = -1
 								for (let i = arr.length - 1; i >= 0; i--) { if (arr[i].role === 'assistant') { lastIdx = i; break } }
-								if (lastIdx >= 0) { arr[lastIdx].text = currentAssistant.buffer; saveMsgs(arr) }
+								if (lastIdx >= 0) { arr[lastIdx].text = currentAssistant.buffer; saveMsgs(id, arr) }
 								else pushMsg('assistant', currentAssistant.buffer)
 							}
 							currentAssistant = null
 							toolCards.clear()
-							refreshProject() // 模型可能切换了工程
+							refreshProjects() // 模型可能切换了工程
+							refreshModels()
 						}
 					}
 					socket.onclose = () => {
@@ -325,60 +387,160 @@
 					socket.onerror = () => { /* onclose 处理 */ }
 				}
 
-				// ---- 会话 ----
+				// ---- 会话管理（多会话）----
 				async function ensureSession() {
-					const cached = storageGet(SID_KEY)
-					if (cached) {
+					const sessions = loadSessions()
+					const cachedActive = storageGet(ACTIVE_KEY)
+					const target = (cachedActive && sessions.find(s => s.id === cachedActive)) ? cachedActive
+						: (sessions.length > 0 ? sessions[sessions.length - 1].id : null)
+					if (target) {
 						try {
-							const r = await rpc('session.resume', { sessionId: cached })
-							sessionId = r.sessionId
-							sessionText.textContent = sessionId.slice(0, 12) + '…'
+							const r = await rpc('session.resume', { sessionId: target })
+							activeId = r.sessionId
+							saveActive()
+							sessionText.textContent = activeId.slice(0, 12) + '…'
+							renderSessionList()
 							renderHistory()
 							return
-						} catch { /* 失效则新建 */ }
+						} catch { /* 会话失效，回退新建 */ }
 					}
 					const r = await rpc('session.create')
-					sessionId = r.sessionId
-					storageSet(SID_KEY, sessionId)
-					sessionText.textContent = sessionId.slice(0, 12) + '…'
+					activeId = r.sessionId
+					const s = loadSessions(); s.push({ id: activeId, title: '新会话', ts: Date.now() }); saveSessions(s)
+					saveActive()
+					sessionText.textContent = activeId.slice(0, 12) + '…'
+					renderSessionList()
 					renderHistory()
 				}
-
-				// ---- 工程选择 ----
-				async function refreshProject() {
+				async function switchToSession(id) {
+					if (busy) { toast('当前对话进行中，请先停止'); return }
+					if (id === activeId) return
 					try {
-						const r = await rpc('eda.current_project')
-						projectName.textContent = r.project ? r.project.name : '（未打开工程）'
-						projectName.title = r.project ? r.project.uuid : ''
-					} catch { projectName.textContent = '（获取失败）' }
+						const r = await rpc('session.resume', { sessionId: id })
+						activeId = r.sessionId
+						saveActive()
+						sessionText.textContent = activeId.slice(0, 12) + '…'
+						currentAssistant = null
+						renderSessionList()
+						renderHistory()
+					} catch (err) { toast('该会话无法恢复：' + err.message) }
 				}
-				async function toggleProjectMenu() {
-					if (!projectMenu.classList.contains('hidden')) { projectMenu.classList.add('hidden'); return }
-					projectMenu.innerHTML = '<div class="pmessage">加载中…</div>'
-					projectMenu.classList.remove('hidden')
+				async function newSession() {
+					if (busy) { toast('当前对话进行中，请先停止'); return }
+					try {
+						const r = await rpc('session.create')
+						const s = loadSessions(); s.push({ id: r.sessionId, title: '新会话', ts: Date.now() }); saveSessions(s)
+						activeId = r.sessionId
+						saveActive()
+						sessionText.textContent = activeId.slice(0, 12) + '…'
+						currentAssistant = null
+						renderSessionList()
+						renderHistory()
+						toast('已新建会话')
+					} catch (err) { toast('新建会话失败：' + err.message) }
+				}
+				function deleteSession(id) {
+					if (!window.confirm || window.confirm('删除该会话？此操作仅移出本地列表，网关中的会话数据仍保留。')) {
+						const sessions = loadSessions()
+						const next = sessions.filter(s => s.id !== id)
+						saveSessions(next)
+						if (activeId === id) {
+							activeId = null
+							if (next.length > 0) switchToSession(next[next.length - 1].id)
+							else { saveActive(); sessionText.textContent = ''; renderHistory() }
+						}
+						renderSessionList()
+					}
+				}
+
+				// ---- 工程选择（原生 select）----
+				async function refreshProjects() {
+					projectSelect.innerHTML = '<option value="">（加载中…）</option>'
 					try {
 						const r = await rpc('eda.list_projects')
-						const projects = r.projects || []
-						if (projects.length === 0) { projectMenu.innerHTML = '<div class="pmessage">暂无工程</div>'; return }
-						projectMenu.innerHTML = ''
-						for (const p of projects) {
-							const item = document.createElement('div')
-							item.className = 'pitem'
-							item.innerHTML = escapeHtml(p.name) + '<div class="pmeta">' + escapeHtml(p.team || '') + '</div>'
-							item.addEventListener('click', async () => {
-								projectMenu.classList.add('hidden')
-								if (window.confirm && !window.confirm('切换到工程「' + p.name + '」？\n注意：若当前工程有未保存更改，切换可能丢失。')) return
-								try {
-									const r = await rpc('eda.open_project', { projectUuid: p.uuid })
-									toast(r.opened ? '已切换工程：' + p.name : '切换工程失败')
-									refreshProject()
-								} catch (err) { toast('切换失败：' + err.message) }
-							})
-							projectMenu.appendChild(item)
+						projectsCache = r.projects || []
+						if (projectsCache.length === 0) { projectSelect.innerHTML = '<option value="">（暂无工程）</option>'; return }
+						projectSelect.innerHTML = ''
+						for (const p of projectsCache) {
+							const opt = document.createElement('option')
+							opt.value = p.uuid
+							opt.textContent = p.name
+							opt.title = (p.team || '') + ' / ' + p.uuid
+							projectSelect.appendChild(opt)
 						}
+						await markCurrentProject()
 					} catch (err) {
-						projectMenu.innerHTML = '<div class="pmessage">获取工程列表失败：' + escapeHtml(err.message) + '</div>'
+						projectSelect.innerHTML = '<option value="">（获取工程失败）</option>'
 					}
+				}
+				async function markCurrentProject() {
+					try {
+						const r = await rpc('eda.current_project')
+						if (r && r.project) projectSelect.value = r.project.uuid
+						else projectSelect.value = ''
+						projectSelect.title = r && r.project ? r.project.name : ''
+					} catch { /* 保持列表 */ }
+				}
+				projectSelect.addEventListener('change', async () => {
+					const uuid = projectSelect.value
+					if (!uuid) return
+					const p = projectsCache.find(x => x.uuid === uuid)
+					if (!window.confirm || window.confirm('切换到工程「' + (p ? p.name : uuid) + '」？\n注意：若当前工程有未保存更改，切换可能丢失。')) {
+						try {
+							const r = await rpc('eda.open_project', { projectUuid: uuid })
+							toast(r.opened ? '已切换工程' : '切换工程失败')
+						} catch (err) { toast('切换失败：' + err.message) }
+						markCurrentProject()
+					} else {
+						markCurrentProject()
+					}
+				})
+
+				// ---- 模型切换（原生 select，optgroup 分组）----
+				async function refreshModels() {
+					modelSelect.innerHTML = '<option>模型</option>'
+					try {
+						const r = await rpc('model.list')
+						const cur = r.current || {}
+						const groups = {}
+						for (const m of r.models || []) { (groups[m.provider] = groups[m.provider] || []).push(m) }
+						for (const [provider, list] of Object.entries(groups)) {
+							const og = document.createElement('optgroup')
+							og.label = provider === 'deepseek-official' ? 'DeepSeek 官方' : provider
+							for (const m of list) {
+								const opt = document.createElement('option')
+								opt.value = provider + '|' + m.model
+								opt.textContent = m.name || m.model
+								if (cur.provider === provider && cur.model === m.model) opt.selected = true
+								og.appendChild(opt)
+							}
+							modelSelect.appendChild(og)
+						}
+					} catch { modelSelect.innerHTML = '<option>模型</option>' }
+				}
+				modelSelect.addEventListener('change', async () => {
+					const v = modelSelect.value || ''
+					if (!v.includes('|')) { refreshModels(); return }
+					const [provider, model] = v.split('|')
+					try {
+						await rpc('model.set', { provider, model })
+						toast('已切换模型：' + model + '（新对话生效）')
+					} catch (err) {
+						toast('切换失败：' + err.message)
+						refreshModels()
+					}
+				})
+
+				// ---- 错误友好提示 ----
+				function friendlyError(raw) {
+					const msg = String(raw || '')
+					if (/insufficient[_ ]?balance|insufficient_quota|402|付款|余额/i.test(msg)) {
+						return '⚠️ 当前供应商 API 余额不足或计费失败。请：① 到对应平台充值；② 或点击右上角「模型」切换到其他已配置的供应商。'
+					}
+					if (/model|provider|api\s*key|authentication|401|403|凭证|密钥|无权限/i.test(msg)) {
+						return '⚠️ 模型调用失败（可能是模型/凭证配置问题）。请点击右上角「模型」切换供应商，或在 DeepSeek Harness 中检查 API Key。'
+					}
+					return '轮次出错：' + msg
 				}
 
 				// ---- 文件上传 ----
@@ -469,9 +631,12 @@
 				// ---- 发送 / 停止 ----
 				async function sendMessage() {
 					const text = input.value.trim()
-					if ((!text && pendingFiles.length === 0) || busy) return
-					if (text) { addMessage('user', escapeHtml(text)); pushMsg('user', text) }
-					else { addMessage('user', '📄 上传了 ' + pendingFiles.length + ' 个文件'); pushMsg('user', '📄 上传了 ' + pendingFiles.length + ' 个文件') }
+					if ((!text && pendingFiles.length === 0) || busy || !activeId) return
+					const firstContent = text || ('📄 ' + pendingFiles.length + ' 个文件')
+					addMessage('user', escapeHtml(firstContent))
+					pushMsg('user', firstContent)
+					updateSessionTitle(activeId, firstContent)
+					renderSessionList()
 					input.value = ''
 					busy = true
 					sendBtn.disabled = true
@@ -503,10 +668,7 @@
 
 				sendBtn.addEventListener('click', sendMessage)
 				stopBtn.addEventListener('click', stopTurn)
-				projectToggle.addEventListener('click', toggleProjectMenu)
-				document.addEventListener('click', (ev) => {
-					if (!projectMenu.classList.contains('hidden') && !projectBar.contains(ev.target)) projectMenu.classList.add('hidden')
-				})
+				newSessionBtn.addEventListener('click', newSession)
 				input.addEventListener('keydown', (ev) => {
 					if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); sendMessage() }
 				})
