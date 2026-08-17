@@ -4,7 +4,7 @@
 	"displayName": "ai助手（deepseek-harness）",
 	"description": "在嘉立创EDA专业版内接入 DeepSeek Harness：自然语言驱动原理图/PCB 设计（搜索器件、放置、连线），支持上传数据手册等文件。",
 	"version": "1.0.0",
-	"publisher": "jlc-chen",
+	"publisher": "chen",
 	"engines": {
 		"eda": "^3.2.0"
 	},
